@@ -8,7 +8,6 @@ public class Player : MonoBehaviour
     private Rigidbody2D body;
     private Animator animate;
 
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
         InitializePlayer();

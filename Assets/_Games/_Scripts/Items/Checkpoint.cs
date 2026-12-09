@@ -2,15 +2,10 @@ using UnityEngine;
 
 public class Checkpoint : Item
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
-    {
-        
-    }
+    [SerializeField] private Sprite sprite;
 
-    // Update is called once per frame
-    void Update()
+    public Sprite Sprite
     {
-        
+        get { return sprite; }
     }
 }

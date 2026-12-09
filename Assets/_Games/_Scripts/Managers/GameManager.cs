@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class GameManager : Singleton<GameManager>
@@ -6,8 +7,14 @@ public class GameManager : Singleton<GameManager>
     private int startLives = 3;
     private int maxLives = 5;
 
-    [SerializeField] private bool showResultPannelOnWin = false;
-    [SerializeField] private bool goToEndSceneOnLose = true;
+    private StateMachine stateMachine;
+    private readonly Dictionary<GameState, IState> stateCache = new Dictionary<GameState, IState>();
+    private readonly Stack<GameState> stateHistory = new Stack<GameState>();
+    private bool hasEnteredInitialState;
+    private bool isNavigatingBack;
+    private bool isPaused;
+
+    public event Action<bool> OnPauseChanged;
 
     private int lives;
     private int score;
@@ -23,25 +30,71 @@ public class GameManager : Singleton<GameManager>
     protected override void Awake()
     {
         base.Awake();
-        if(Instance != this)
+        if (Instance != this)
         {
             return;
         }
 
+        stateMachine = new StateMachine();
         savedLives = startLives;
         savedScore = 0;
         highesMapUnlocked = 0;
         lives = savedLives;
     }
 
-    public int Score
+    private void Start()
     {
-        get {  return score; }
+        if (Instance != this)
+        {
+            return;
+        }
+
+        if (!hasEnteredInitialState && SceneLoad.Instance != null)
+        {
+            EnterSceneState(SceneLoad.Instance.GetCurrentGameState());
+        }
     }
 
-    public int Lives
+    private void Update()
     {
-        get { return lives; }
+        if (Instance != this)
+        {
+            return;
+        }
+
+        stateMachine?.UpdateState();
+    }
+
+    public GameState CurrentState
+    {
+        get
+        {
+            if (stateMachine != null && stateMachine.CurrentState is GameStateBase _state)
+            {
+                return _state.StateType;
+            }
+
+            return GameState.MAIN_MENU;
+        }
+    }
+
+    public int Score => score;
+    public int Lives => lives;
+    public bool IsPaused => isPaused;
+
+    public int CurrentLevelIndex
+    {
+        get { return SceneLoad.Instance != null ? SceneLoad.Instance.GetLevelIndex(CurrentState) : -1; }
+    }
+
+    public bool IsGameplayState()
+    {
+        return IsGameplayState(CurrentState);
+    }
+
+    public bool IsGameplayState(GameState _state)
+    {
+        return SceneLoad.Instance != null && SceneLoad.Instance.IsGameplayState(_state);
     }
 
     public bool IsLevelUnlocked(int _level)
@@ -54,40 +107,147 @@ public class GameManager : Singleton<GameManager>
         return isLevelOver;
     }
 
-    // Chọn Level
-    public void PlayLevel(int _index)
+    public bool CanOpenSetting()
     {
-        if (!IsLevelUnlocked(_index))
+        if (CurrentState == GameState.MAIN_MENU)
         {
-            Debug.Log($"Level {_index + +1} chưa mở khóa.");
-            return;
+            return true;
         }
 
-        SceneLoad.Instance.LoadLevelScene(_index);
+        return IsGameplayState() && !isLevelOver;
     }
 
-    public void ReSelectLevel(int _index)
+    public void EnterSceneState(GameState _state)
+    {
+        if (hasEnteredInitialState && _state != CurrentState)
+        {
+            if (!isNavigatingBack)
+            {
+                stateHistory.Push(CurrentState);
+            }
+        }
+
+        isNavigatingBack = false;
+        hasEnteredInitialState = true;
+        stateMachine.ChangeState(GetOrCreateState(_state));
+    }
+
+    private IState GetOrCreateState(GameState _state)
+    {
+        if (stateCache.TryGetValue(_state, out IState _cached))
+        {
+            return _cached;
+        }
+
+        IState created;
+        switch (_state)
+        {
+            case GameState.MAIN_MENU:
+                created = new MainMenuState(this);
+                break;
+            case GameState.LEVEL_LIST:
+                created = new LevelListState(this);
+                break;
+            case GameState.END_GAME:
+                created = new EndGameState(this);
+                break;
+            default:
+                created = new GameplayState(this, _state);
+                break;
+        }
+
+        stateCache[_state] = created;
+        return created;
+    }
+
+    // ========== Game Flow Control ==========
+
+    public void GoToMainMenu()
+    {
+        ResumeGame();
+        stateHistory.Clear();
+        isNavigatingBack = false;
+        SceneLoad.Instance.LoadState(GameState.MAIN_MENU);
+    }
+
+    public void GoToPreviousState()
+    {
+        ResumeGame();
+
+        GameState targetState = GameState.MAIN_MENU;
+        while (stateHistory.Count > 0)
+        {
+            GameState candidate = stateHistory.Pop();
+            if (candidate != CurrentState)
+            {
+                targetState = candidate;
+                break;
+            }
+        }
+
+        if (targetState == GameState.MAIN_MENU)
+        {
+            stateHistory.Clear();
+        }
+
+        isNavigatingBack = true;
+        SceneLoad.Instance.LoadState(targetState);
+    }
+
+    public void GoToLevelList()
+    {
+        ResumeGame();
+        SceneLoad.Instance.LoadState(GameState.LEVEL_LIST);
+    }
+
+    public void GoToEndGame()
+    {
+        ResumeGame();
+        SceneLoad.Instance.LoadState(GameState.END_GAME);
+    }
+
+    public void SelectLevel(int _index)
     {
         if (isGameCompleted)
         {
+            savedLives = startLives;
             savedScore = 0;
+            isGameCompleted = false;
         }
 
         PlayLevel(_index);
     }
 
+    public void PlayLevel(int _index)
+    {
+        if (!IsLevelUnlocked(_index))
+        {
+            Debug.Log($"Level {_index + 1} is not unlock.");
+            return;
+        }
+
+        if (!SceneLoad.Instance.TryGetLevelState(_index, out GameState _levelState))
+        {
+            Debug.LogWarning($"GameState not found for level index: {_index}");
+            return;
+        }
+
+        ResumeGame();
+        SceneLoad.Instance.LoadState(_levelState);
+    }
+
     public void RetryLevel()
     {
-        PlayLevel(SceneLoad.Instance.CurrentLevelIndex());
+        PlayLevel(CurrentLevelIndex);
     }
 
     public void NextLevel()
     {
-        int next = SceneLoad.Instance.CurrentLevelIndex() + 1;
+        int next = CurrentLevelIndex + 1;
 
-        if(next >= SceneLoad.Instance.LevelCount)
+        if (next >= SceneLoad.Instance.LevelCount)
         {
-            SceneLoad.Instance.LoadEndScene();
+            GoToEndGame();
         }
         else
         {
@@ -95,10 +255,43 @@ public class GameManager : Singleton<GameManager>
         }
     }
 
+    public void PauseGame()
+    {
+        if (!IsGameplayState() || isPaused)
+        {
+            return;
+        }
+
+        isPaused = true;
+        OnPauseChanged?.Invoke(true);
+    }
+
+    public void ResumeGame()
+    {
+        if (!isPaused)
+        {
+            return;
+        }
+
+        isPaused = false;
+        OnPauseChanged?.Invoke(false);
+    }
+
+    public void QuitGame()
+    {
+        SceneLoad.Instance.QuitGame();
+    }
+
+    // ========== Gameplay State Logic ==========
+
+    private UIGameplay GameplayUI
+    {
+        get { return UIManager.Instance != null ? UIManager.Instance.GetUI<UIGameplay>() : null; }
+    }
+
     public void BeginLevel(int _coinCount)
     {
-        // Level 1 luôn bắt đầu mới, level khác lấy giá trị mang theo
-        bool isFirstLevel = SceneLoad.Instance.CurrentLevelIndex() == 0;
+        bool isFirstLevel = CurrentLevelIndex == 0;
         lives = isFirstLevel ? startLives : savedLives;
         score = isFirstLevel ? 0 : savedScore;
 
@@ -106,41 +299,55 @@ public class GameManager : Singleton<GameManager>
         collectedCoins = 0;
         isLevelOver = false;
 
-        UIManager.Instance.SetupHUD(lives, totalCoins);
-        UIManager.Instance.UpdateScore(score);
+        UIGameplay gameplay = GameplayUI;
+        if (gameplay != null)
+        {
+            gameplay.SetupHUD(lives, totalCoins);
+            gameplay.UpdateScore(score);
+        }
     }
 
     public void AddScore(int _score)
     {
-        if(_score == 0)
+        if (_score == 0)
         {
             return;
         }
 
         score += _score;
-        UIManager.Instance.UpdateScore(score);
+        UIGameplay gameplay = GameplayUI;
+        if (gameplay != null)
+        {
+            gameplay.UpdateScore(score);
+        }
     }
 
     public void CollectCoin()
     {
         collectedCoins++;
-        UIManager.Instance.UpdateCoins(collectedCoins);
+        UIGameplay gameplay = GameplayUI;
+        if (gameplay != null)
+        {
+            gameplay.UpdateCoins(collectedCoins);
+        }
     }
 
-    // Trả về false nếu đã đầy mạng
     public bool TryAddLife()
     {
-        if(lives >= maxLives)
+        if (lives >= maxLives)
         {
             return false;
         }
 
         lives++;
-        UIManager.Instance.UpdateLive(lives);
+        UIGameplay gameplay = GameplayUI;
+        if (gameplay != null)
+        {
+            gameplay.UpdateLives(lives);
+        }
         return true;
     }
 
-    // Trả về true nếu còn mạng để hồi sing
     public bool LoseLife()
     {
         if (isLevelOver)
@@ -149,25 +356,20 @@ public class GameManager : Singleton<GameManager>
         }
 
         lives = Mathf.Max(0, lives - 1);
-        UIManager.Instance.UpdateLive(lives);
-    
-        if(lives > 0)
+        UIGameplay gameplay = GameplayUI;
+        if (gameplay != null)
+        {
+            gameplay.UpdateLives(lives);
+        }
+
+        if (lives > 0)
         {
             return true;
         }
 
         isLevelOver = true;
         SaveScoreData();
-
-        if (goToEndSceneOnLose)
-        {
-            SceneLoad.Instance.LoadEndScene();
-        }
-        else
-        {
-            Time.timeScale = 0;
-            UIManager.Instance.ShowLosePannel(score);
-        }
+        GoToEndGame();
 
         return false;
     }
@@ -179,7 +381,7 @@ public class GameManager : Singleton<GameManager>
             return;
         }
 
-        if(collectedCoins < totalCoins)
+        if (collectedCoins < totalCoins)
         {
             Debug.Log($"Chưa đủ Coin: {collectedCoins}/{totalCoins}");
             return;
@@ -189,23 +391,17 @@ public class GameManager : Singleton<GameManager>
         AddScore(_finishPoint);
         SaveScoreData();
 
-        int current = SceneLoad.Instance.CurrentLevelIndex();
+        int current = CurrentLevelIndex;
         int lastIndex = SceneLoad.Instance.LevelCount - 1;
 
-        // TODO DATA: lưu lives, score, level đã mở khóa tại đây
         savedLives = lives;
         savedScore = score;
         highesMapUnlocked = Mathf.Max(highesMapUnlocked, Mathf.Min(current + 1, lastIndex));
-        
-        if(current >= lastIndex)
+
+        if (current >= lastIndex)
         {
             isGameCompleted = true;
-            SceneLoad.Instance.LoadEndScene();
-        }
-        else if (showResultPannelOnWin)
-        {
-            Time.timeScale = 0f;
-            UIManager.Instance.ShowResultPannel(score);
+            GoToEndGame();
         }
         else
         {
@@ -215,14 +411,6 @@ public class GameManager : Singleton<GameManager>
 
     private void SaveScoreData()
     {
-        PlayerData data = FindAnyObjectByType<PlayerData>();
-
-        if(data == null)
-        {
-            Debug.LogWarning("Không tìm thấy PlayerData, điểm chưa được lưu");
-            return;
-        }
-
-        data.SaveScore(score);
+        PlayerData.SaveScore(score);
     }
 }

@@ -3,8 +3,7 @@ using UnityEngine;
 public class CoinDetection : ItemDetection
 {
     private Coin coin;
-    [SerializeField] private bool isCollected;
-    private AudioManager audioManager;
+    private GameManager gameManager;
 
     private void Start()
     {
@@ -12,7 +11,7 @@ public class CoinDetection : ItemDetection
         {
             coin = GetComponentInParent<Coin>();
         }
-        audioManager = AudioManager.Instance;
+        gameManager = GameManager.Instance;
     }
 
     protected override void OnPlayerEnter(Player player)
@@ -22,12 +21,9 @@ public class CoinDetection : ItemDetection
             return;
         }
 
-        isCollected = true;
-
-        GameManager.Instance.CollectCoin();
-        audioManager.PlaySoundEffect(audioManager.collectItem);
-        GameManager.Instance.AddScore(coin.ItemPoint);
-        coin.gameObject.SetActive(false);
-        //Destroy(coin.gameObject);
+        gameManager.CollectCoin();
+        PlayItemSFX(coin);
+        gameManager.AddScore(coin.ItemPoint);
+        StartCollect(coin);
     }
 }

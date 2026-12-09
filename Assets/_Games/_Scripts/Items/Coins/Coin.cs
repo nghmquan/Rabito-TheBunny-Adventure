@@ -1,16 +1,21 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class Coin : Item
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    private static readonly List<Coin> activeCoins = new List<Coin>();
+    public static IReadOnlyList<Coin> ActiveCoins => activeCoins;
+
+    private void OnEnable()
     {
-        
+        if (!activeCoins.Contains(this))
+        {
+            activeCoins.Add(this);
+        }
     }
 
-    // Update is called once per frame
-    void Update()
+    private void OnDisable()
     {
-        
+        activeCoins.Remove(this);
     }
 }

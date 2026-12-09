@@ -37,13 +37,13 @@ public class PlayerDetection : MonoBehaviour
 
         if(item.TagGameObject == "Trap" || item.TagGameObject == "Enemy")
         {
-            audioManager.PlaySoundEffect(audioManager.playerDeath);
+            audioManager.PlaySFX("Death");
             PlayerControl.Instance.KillPlayer();
         }
 
         if(item.TagGameObject == "Small")
         {
-            player.transform.localScale = new Vector3(0.5f,0.5f,1);
+            player.transform.localScale = new Vector3(0.7f,0.7f,1);
         }
 
         else if(item.TagGameObject == "Big")

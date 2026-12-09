@@ -1,7 +1,5 @@
-using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 
 [RequireComponent(typeof(PlayerInput))]
 public class PlayerControl : Singleton<PlayerControl>
@@ -14,12 +12,16 @@ public class PlayerControl : Singleton<PlayerControl>
     private PlayerMoving moving;
     private PlayerJumping jumping;
     private Vector3 respawnPosition;
+    private Vector2 savedVelocity;
     private float lastDeathTime;
+    private float keyboardMoveInput;
+    private bool mobileLeftPressed;
+    private bool mobileRightPressed;
 
     protected override void Awake()
     {
         base.Awake();
-        if(Instance != this)
+        if (Instance != this)
         {
             return;
         }
@@ -27,48 +29,112 @@ public class PlayerControl : Singleton<PlayerControl>
         playerInput = GetComponent<PlayerInput>();
     }
 
-    private void OnEnable()
+    private void Start()
     {
-        SceneManager.sceneLoaded += OnSceneLoaded;
-    }
-
-    private void OnDisable()
-    {
-        SceneManager.sceneLoaded -= OnSceneLoaded;
-    }
-
-    private void OnSceneLoaded(Scene _scene, LoadSceneMode _mode)
-    {
-        if(Instance != this)
+        if (Instance != this)
         {
             return;
         }
 
-        //Tắt input và bỏ tham chiếu tới Player của scene trước
-        playerInput.DeactivateInput();
+        if (GameManager.Instance != null)
+        {
+            GameManager.Instance.OnPauseChanged += HandlePauseChanged;
+        }
+    }
+
+    protected override void OnDestroy()
+    {
+        if (Instance == this && GameManager.Instance != null)
+        {
+            GameManager.Instance.OnPauseChanged -= HandlePauseChanged;
+        }
+
+        base.OnDestroy();
+    }
+
+    private void HandlePauseChanged(bool _isPaused)
+    {
+        if (player == null)
+        {
+            return;
+        }
+
+        if (_isPaused)
+        {
+            keyboardMoveInput = 0f;
+            mobileLeftPressed = false;
+            mobileRightPressed = false;
+
+            if (playerInput != null)
+            {
+                playerInput.DeactivateInput();
+            }
+
+            if (moving != null)
+            {
+                moving.ResetInput();
+            }
+
+            if (jumping != null)
+            {
+                jumping.ResetInput();
+            }
+
+            if (player.Body != null)
+            {
+                savedVelocity = player.Body.linearVelocity;
+                player.Body.linearVelocity = Vector2.zero;
+                player.Body.simulated = false;
+            }
+
+            if (player.Animate != null)
+            {
+                player.Animate.speed = 0f;
+            }
+        }
+        else
+        {
+            if (player.Body != null)
+            {
+                player.Body.simulated = true;
+                player.Body.linearVelocity = savedVelocity;
+            }
+
+            if (player.Animate != null)
+            {
+                player.Animate.speed = 1f;
+            }
+
+            if (playerInput != null && GameManager.Instance != null && GameManager.Instance.IsGameplayState())
+            {
+                playerInput.ActivateInput();
+            }
+        }
+    }
+
+    public void CleanupLevelPlayer()
+    {
+        if (playerInput != null)
+        {
+            playerInput.DeactivateInput();
+        }
+
+        savedVelocity = Vector2.zero;
+        keyboardMoveInput = 0f;
+        mobileLeftPressed = false;
+        mobileRightPressed = false;
         player = null;
         moving = null;
         jumping = null;
         lastDeathTime = float.NegativeInfinity;
-
-        //Không phải scene game thì thì không sinh Player, input vẫn tắt
-        if(SceneLoad.Instance.GetLevelIndex(_scene.name) < 0)
-        {
-            return;
-        }
-
-        GameManager.Instance.BeginLevel(FindObjectsByType<Coin>().Length);
-        InitializePlayer();
-
-        // Bật lại sau khi có Player
-        playerInput.ActivateInput();
     }
 
-    private void InitializePlayer()
+    public void InitializeLevelPlayer()
     {
-        StartPoint startPoint = FindAnyObjectByType<StartPoint>();
+        CleanupLevelPlayer();
 
-        if(startPoint == null)
+        StartPoint startPoint = StartPoint.Current;
+        if (startPoint == null)
         {
             Debug.LogError("Level chưa có Start Point.");
             return;
@@ -83,6 +149,11 @@ public class PlayerControl : Singleton<PlayerControl>
         {
             CameraManager.Instance.SetTarget(player);
         }
+
+        if (playerInput != null)
+        {
+            playerInput.ActivateInput();
+        }
     }
 
     public void SetCheckpoint(Vector3 _postion)
@@ -93,7 +164,7 @@ public class PlayerControl : Singleton<PlayerControl>
     [ContextMenu("Test mất mạng")]
     public void KillPlayer()
     {
-        if(player == null || Time.time - lastDeathTime < deathCooldown)
+        if (player == null || (GameManager.Instance != null && GameManager.Instance.IsPaused) || Time.time - lastDeathTime < deathCooldown)
         {
             return;
         }
@@ -108,6 +179,21 @@ public class PlayerControl : Singleton<PlayerControl>
 
     public void Respawn()
     {
+        savedVelocity = Vector2.zero;
+        keyboardMoveInput = 0f;
+        mobileLeftPressed = false;
+        mobileRightPressed = false;
+
+        if (moving != null)
+        {
+            moving.ResetInput();
+        }
+
+        if (jumping != null)
+        {
+            jumping.ResetInput();
+        }
+
         player.Body.linearVelocity = Vector2.zero;
         player.Body.position = respawnPosition;
         player.transform.position = respawnPosition;
@@ -118,25 +204,76 @@ public class PlayerControl : Singleton<PlayerControl>
         }
     }
 
-    // ======== Gán vào event của Player input ========
+    // ======== Mobile Input ========
 
-    public void OnMove(InputAction.CallbackContext _context)
+    public void SetMobileLeft(bool _pressed)
     {
-        if(moving != null)
-        {
-            moving.OnMove(_context);
-        }
+        mobileLeftPressed = _pressed;
+        ApplyCombinedMoveInput();
     }
 
-    public void OnJump(InputAction.CallbackContext _context)
+    public void SetMobileRight(bool _pressed)
     {
-        if(jumping == null)
+        mobileRightPressed = _pressed;
+        ApplyCombinedMoveInput();
+    }
+
+    public void SetMobileJump(bool _pressed)
+    {
+        if (jumping == null || IsGamePaused())
         {
             return;
         }
 
-        //Đang tạm dừng thì không thể nhấn nút nhảy
-        if(_context.performed && Time.timeScale == 0f)
+        jumping.SetJumpInput(_pressed);
+    }
+
+    public void ResetMobileInput()
+    {
+        mobileLeftPressed = false;
+        mobileRightPressed = false;
+        ApplyCombinedMoveInput();
+    }
+
+    private void ApplyCombinedMoveInput()
+    {
+        if (moving == null || IsGamePaused())
+        {
+            return;
+        }
+
+        float mobileMove = (mobileRightPressed ? 1f : 0f) - (mobileLeftPressed ? 1f : 0f);
+        float combined = Mathf.Clamp(keyboardMoveInput + mobileMove, -1f, 1f);
+        moving.SetMoveInput(combined);
+    }
+
+    private bool IsGamePaused()
+    {
+        return GameManager.Instance != null && GameManager.Instance.IsPaused;
+    }
+
+    // ======== Assign to the Player input event ========
+
+    public void OnMove(InputAction.CallbackContext _context)
+    {
+        if (IsGamePaused())
+        {
+            return;
+        }
+
+        keyboardMoveInput = _context.ReadValue<Vector2>().x;
+        ApplyCombinedMoveInput();
+    }
+
+    public void OnJump(InputAction.CallbackContext _context)
+    {
+        if (jumping == null)
+        {
+            return;
+        }
+
+        //Can not press the jump button while the game is paused
+        if (IsGamePaused())
         {
             return;
         }

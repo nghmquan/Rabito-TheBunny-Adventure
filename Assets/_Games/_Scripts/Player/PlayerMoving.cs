@@ -24,36 +24,70 @@ public class PlayerMoving : MonoBehaviour
 
     private void Update()
     {
+        if (IsGamePaused())
+        {
+            return;
+        }
+
         CheckPlayerMove();
     }
 
     private void FixedUpdate()
     {
+        if (IsGamePaused())
+        {
+            return;
+        }
+
         Move();
     }
 
     private void OnDisable()
     {
-        moveInput = 0f;   
+        ResetInput();
     }
 
-    // Gán vào event Move của Player Input ở Inpsector
+    public void ResetInput()
+    {
+        moveInput = 0f;
+        inputMove = 0f;
+        isMove = false;
+    }
+
+    private bool IsGamePaused()
+    {
+        return GameManager.Instance != null && GameManager.Instance.IsPaused;
+    }
+
+    // Assign to the Move event of Player Input in the Inspector
     public void OnMove(InputAction.CallbackContext _context)
     {
-        moveInput = _context.ReadValue<Vector2>().x;
+        if (IsGamePaused())
+        {
+            return;
+        }
+
+        SetMoveInput(_context.ReadValue<Vector2>().x);
     }
 
-    // Hàm lấy hướng di chuyển của Player
+    public void SetMoveInput(float _moveX)
+    {
+        if (IsGamePaused())
+        {
+            return;
+        }
+
+        moveInput = Mathf.Clamp(_moveX, -1f, 1f);
+    }
+
     private float GetInputDirection()
     {
         return moveInput;
     }
 
-    // Hàm kiểm tra trạng thái di chuyển của Player
     private void CheckPlayerMove()
     {
-        // Đang tạm dừng thì không di chuyển được nhân vật
-        if(Time.timeScale == 0f)
+        if (IsGamePaused())
         {
             return;
         }
@@ -61,7 +95,6 @@ public class PlayerMoving : MonoBehaviour
         inputMove = GetInputDirection();
         isMove = inputMove != 0f;
 
-        // Nếu player di chuyển sang trái thì xoay player 180 độ, nếu di chuyển sang phải thì xoay về 0 độ
         if(inputMove < 0f)
         {
             player.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
@@ -71,13 +104,10 @@ public class PlayerMoving : MonoBehaviour
         }
     }
 
-    // Hàm di chuyển của Player (đặt trong FixedUpdate để xử lý vật lý)
     private void Move()
     {
-        // Vận tóc của muc tiêu chạy theo hướng đã nhấn phím nhưng vẫn giữ trục Y
         Vector2 target = new Vector2(inputMove * speed, player.Body.linearVelocity.y);
 
-        // Khi giữ phím trả về accleration, khi nhả phím trả về deceleration
         float rate = isMove ? acceleration : deceleration;
 
         player.Body.linearVelocity = Vector2.MoveTowards(player.Body.linearVelocity, target, rate * Time.fixedDeltaTime);

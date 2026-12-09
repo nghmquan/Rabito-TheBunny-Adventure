@@ -22,7 +22,6 @@ public class PlayerJumping : MonoBehaviour
     private bool jumpPressed;
     private bool jumpReleased;
 
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
         if(player == null)
@@ -38,31 +37,50 @@ public class PlayerJumping : MonoBehaviour
         vecGravity = new Vector2(0, -Physics2D.gravity.y);
     }
 
-    // Update is called once per frame
     void Update()
     {
+        if (GameManager.Instance != null && GameManager.Instance.IsPaused)
+        {
+            ResetInput();
+            return;
+        }
+
         Jump();
 
-        // Mỗi lần nhấn/thả phím chỉ được xử lý trong một frame
-        jumpPressed = false;
-        jumpReleased = false;
+        ResetInput();
     }
 
     private void OnDisable()
     {
-        jumpPressed = false;
-        jumpReleased = false;
+        ResetInput();
         isJump = false;        
     }
 
-    // Gán vào event Jump của Player Input ở Inpsector
+    public void ResetInput()
+    {
+        jumpPressed = false;
+        jumpReleased = false;
+    }
+
     public void OnJump(InputAction.CallbackContext _context)
     {
         if (_context.performed)
         {
-            jumpPressed = true;
+            SetJumpInput(true);
         }
         else if (_context.canceled)
+        {
+            SetJumpInput(false);
+        }
+    }
+
+    public void SetJumpInput(bool _pressed)
+    {
+        if (_pressed)
+        {
+            jumpPressed = true;
+        }
+        else
         {
             jumpReleased = true;
         }

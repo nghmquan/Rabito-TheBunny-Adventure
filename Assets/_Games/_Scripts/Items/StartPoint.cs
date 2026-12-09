@@ -2,15 +2,18 @@ using UnityEngine;
 
 public class StartPoint : Item
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    public static StartPoint Current { get; private set; }
+
+    private void OnEnable()
     {
-        
+        Current = this;
     }
 
-    // Update is called once per frame
-    void Update()
+    private void OnDisable()
     {
-        
+        if (Current == this)
+        {
+            Current = null;
+        }
     }
 }

@@ -56,6 +56,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7496825638580153728}
+  - component: {fileID: 1253705986264427755}
   - component: {fileID: 1961771605580924465}
   - component: {fileID: 1851615667609652344}
   - component: {fileID: 5014277828763107486}
@@ -81,6 +82,18 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1329333157849285443}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1253705986264427755
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8833085189879100260}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd8b326eae1b60a4aa9f47ad0d3eb223, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StartDetection
 --- !u!212 &1961771605580924465
 SpriteRenderer:
   serializedVersion: 3

@@ -56,9 +56,9 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5692633129158899126}
+  - component: {fileID: 8772642360316781068}
   - component: {fileID: 5220138346213476251}
   - component: {fileID: 5900642044933020258}
-  - component: {fileID: 8772642360316781068}
   - component: {fileID: 2985866325470036664}
   m_Layer: 0
   m_Name: Model
@@ -82,6 +82,19 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1907957608766831976}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8772642360316781068
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 777376448814284878}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9653b2afa8bc2a84e8b91c077a89b128, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FinishDetection
+  isCollected: 0
 --- !u!212 &5220138346213476251
 SpriteRenderer:
   serializedVersion: 3
@@ -188,18 +201,6 @@ BoxCollider2D:
   m_AutoTiling: 0
   m_Size: {x: 0.44168854, y: 2.82891}
   m_EdgeRadius: 0
---- !u!114 &8772642360316781068
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 777376448814284878}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9653b2afa8bc2a84e8b91c077a89b128, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::FinishDetection
 --- !u!95 &2985866325470036664
 Animator:
   serializedVersion: 7

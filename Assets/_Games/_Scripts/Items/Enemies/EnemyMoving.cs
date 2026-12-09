@@ -19,7 +19,7 @@ public class EnemyMoving : MonoBehaviour
 
         if(positionOne == null || positionTwo == null)
         {
-            Debug.LogError($"Thiếu vị trí điểm tới của Enemy");
+            Debug.LogError($"Missing enemy arrival point location");
             enabled = false;
             return;
         }
@@ -32,6 +32,11 @@ public class EnemyMoving : MonoBehaviour
 
     private void Update()
     {
+        if (GameManager.Instance != null && GameManager.Instance.IsPaused)
+        {
+            return;
+        }
+
         Move();
     }
 

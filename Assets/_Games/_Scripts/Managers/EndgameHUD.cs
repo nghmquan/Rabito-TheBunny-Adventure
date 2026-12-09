@@ -11,7 +11,7 @@ public class EndgameHUD : MonoBehaviour
         ShowScore();
     }
 
-    private void ShowScore()
+    public void ShowScore()
     {
         if(totalScoreText != null)
         {

@@ -3,20 +3,18 @@ using UnityEngine;
 public class FinishDetection : ItemDetection
 {
     private FinishPoint finishPoint;
-    private AudioManager audioManager;
+
     private void Start()
     {
-        if(finishPoint == null)
+        if (finishPoint == null)
         {
             finishPoint = GetComponentInParent<FinishPoint>();
         }
-
-        audioManager = AudioManager.Instance;
     }
 
     protected override void OnPlayerEnter(Player player)
     {
-        audioManager.PlaySoundEffect(audioManager.finishPoint);
+        PlayItemSFX(finishPoint);
         GameManager.Instance.TryFinishLevel(finishPoint.ItemPoint);
     }
 }

@@ -2,15 +2,23 @@ using UnityEngine;
 
 public class StartDetection : MonoBehaviour
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    private Animator animate;
+
+    private void Start()
     {
-        
+        if(animate == null)
+        {
+            animate = GetComponent<Animator>();
+        }
     }
 
-    // Update is called once per frame
-    void Update()
+    private void OnTriggerEnter2D(Collider2D _hit)
     {
-        
+        Player player = _hit.GetComponentInParent<Player>();
+
+        if(player != null)
+        {
+            animate.SetBool("isHit", true);
+        }
     }
 }

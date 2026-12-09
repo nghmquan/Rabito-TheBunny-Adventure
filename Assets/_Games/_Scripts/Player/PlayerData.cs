@@ -15,11 +15,11 @@ public class PlayerData : MonoBehaviour
         get { return PlayerPrefs.GetInt(BestScoreKey, 0); }
     }
 
-    public void SaveScore(int _score)
+    public static void SaveScore(int _score)
     {
         PlayerPrefs.SetInt(LastScoreKey, _score);
 
-        if(_score > BestScore)
+        if (_score > BestScore)
         {
             PlayerPrefs.SetInt(BestScoreKey, _score);
         }
@@ -27,12 +27,10 @@ public class PlayerData : MonoBehaviour
         PlayerPrefs.Save();
     }
 
-    [ContextMenu("Xóa điểm đã lưu")]
     private void DeleteScore()
     {
         PlayerPrefs.DeleteKey(LastScoreKey);
         PlayerPrefs.DeleteKey(BestScoreKey);
         PlayerPrefs.Save();
-        Debug.Log("[PlayerData] Đã xóa điểm");
     }
 }
